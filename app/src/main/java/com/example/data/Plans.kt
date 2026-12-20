@@ -289,11 +289,11 @@ object Plans {
             restSeconds = 20,
             pose = WorkoutPose.HIGH_KNEES
         ),
-        // Stage 2: Lower body & Core (~12 min)
+        // Stage 2: Full body & Core (~14 min)
         WorkoutStep(
             id = "s2_squat",
             stageIndex = 2,
-            stageTitle = "2단계 · 하체·코어 근력",
+            stageTitle = "2단계 · 전신·코어 근력",
             name = "맨몸 스쿼트",
             cue = "허리를 곧게 펴고 엉덩이를 뒤로 빼며 천천히 앉았다가 발뒤꿈치로 밀어 일어납니다.",
             type = WorkoutStepType.REPS,
@@ -306,7 +306,7 @@ object Plans {
         WorkoutStep(
             id = "s2_lunge",
             stageIndex = 2,
-            stageTitle = "2단계 · 하체·코어 근력",
+            stageTitle = "2단계 · 전신·코어 근력",
             name = "교차 런지",
             cue = "상체를 세우고 앞무릎이 발끝을 넘지 않게 내려가 좌우 균형을 잡아요.",
             type = WorkoutStepType.REPS,
@@ -317,9 +317,22 @@ object Plans {
             pose = WorkoutPose.LUNGE
         ),
         WorkoutStep(
+            id = "s2_pushup",
+            stageIndex = 2,
+            stageTitle = "2단계 · 전신·코어 근력",
+            name = "팔 굽혀펴기",
+            cue = "손을 어깨너비보다 살짝 넓게 짚고 몸을 일직선으로 유지한 채 내려갔다가 힘차게 밀어 올리세요. (무릎 대고 해도 좋아요!)",
+            type = WorkoutStepType.REPS,
+            durationSeconds = 0,
+            repsText = "10회",
+            totalSets = 2,
+            restSeconds = 30,
+            pose = WorkoutPose.PUSH_UP
+        ),
+        WorkoutStep(
             id = "s2_plank",
             stageIndex = 2,
-            stageTitle = "2단계 · 하체·코어 근력",
+            stageTitle = "2단계 · 전신·코어 근력",
             name = "코어 플랭크",
             cue = "머리부터 발뒤꿈치까지 일직선을 유지하고 복부에 단단히 힘을 주세요.",
             type = WorkoutStepType.TIMED,
@@ -331,7 +344,7 @@ object Plans {
         WorkoutStep(
             id = "s2_calf",
             stageIndex = 2,
-            stageTitle = "2단계 · 하체·코어 근력",
+            stageTitle = "2단계 · 전신·코어 근력",
             name = "카프 레이즈",
             cue = "뒤꿈치를 최대한 높이 들었다가 1초 버티고 천천히 내려옵니다.",
             type = WorkoutStepType.REPS,

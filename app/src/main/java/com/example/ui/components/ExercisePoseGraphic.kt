@@ -50,6 +50,7 @@ fun poseDrawableRes(pose: WorkoutPose): Int = when (pose) {
     WorkoutPose.HIGH_KNEES -> R.drawable.img_pose_highknees
     WorkoutPose.SQUAT -> R.drawable.img_workout_squat
     WorkoutPose.LUNGE -> R.drawable.img_pose_lunge
+    WorkoutPose.PUSH_UP -> R.drawable.img_pose_pushup
     WorkoutPose.PLANK -> R.drawable.img_pose_plank
     WorkoutPose.CALF_RAISE -> R.drawable.img_pose_calfraise
     WorkoutPose.DEAD_HANG -> R.drawable.img_pose_hang
@@ -134,6 +135,7 @@ private fun AnimatedCharacterFrame(
         pose == WorkoutPose.HIGH_KNEES -> 520
         pose == WorkoutPose.VOLLEYBALL_JUMP -> 1150
         pose == WorkoutPose.SQUAT -> 1700
+        pose == WorkoutPose.PUSH_UP -> 1650
         pose == WorkoutPose.LUNGE -> 1850
         pose == WorkoutPose.CALF_RAISE -> 1450
         pose == WorkoutPose.DYNAMIC_WARMUP -> 1500
@@ -273,6 +275,13 @@ private fun AnimatedCharacterFrame(
             sy = baseScale + motion * 0.032f * amp
             ty = -motion * 7f * amp
         }
+        WorkoutPose.PUSH_UP -> {
+            // Smooth toe-pivoted chest dip & push-up cycle
+            pivot = TransformOrigin(0.84f, 0.78f)
+            rotZ = -motion * 4.2f * amp
+            ty = motion * 12f * amp
+            sy = baseScale - motion * 0.018f * amp
+        }
         WorkoutPose.PLANK -> {
             // Rock-solid core hold with subtle breathing
             sy = baseScale + motion * 0.015f * amp
@@ -288,6 +297,7 @@ private fun AnimatedCharacterFrame(
                 WorkoutPose.JUMP_ROPE,
                 WorkoutPose.HIGH_KNEES,
                 WorkoutPose.VOLLEYBALL_JUMP -> NeonGreen
+                WorkoutPose.PUSH_UP,
                 WorkoutPose.PLANK,
                 WorkoutPose.DEAD_HANG -> NeonBlue
                 else -> Color(0xFF2DD4BF)
@@ -336,6 +346,15 @@ private fun AnimatedCharacterFrame(
                         color = NeonBlue.copy(alpha = (0.28f - motion * 0.14f).coerceAtLeast(0.06f)),
                         topLeft = Offset(w * (0.5f - 0.24f * floorFactor), h * 0.90f),
                         size = androidx.compose.ui.geometry.Size(w * 0.48f * floorFactor, h * 0.045f)
+                    )
+                }
+                WorkoutPose.PUSH_UP -> {
+                    // Pulsing sky-blue chest-drive guide dot moving vertically at hands/chest
+                    val dotY = h * (0.48f + motion * 0.14f)
+                    drawCircle(
+                        color = NeonBlue.copy(alpha = 0.72f * amp),
+                        radius = w * 0.018f,
+                        center = Offset(w * 0.24f, dotY)
                     )
                 }
                 WorkoutPose.PLANK -> {

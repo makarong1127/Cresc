@@ -109,6 +109,7 @@ enum class WorkoutPose {
     HIGH_KNEES,
     SQUAT,
     LUNGE,
+    PUSH_UP,
     PLANK,
     CALF_RAISE,
     DEAD_HANG,
@@ -296,7 +297,7 @@ enum class CoreCheckKey(val label: String, val shortLabel: String) {
     LUNCH("점심 식사", "점심"),
     DINNER("저녁 식사", "저녁"),
     WORKOUT_1("1단계 워밍업 & 줄넘기", "줄넘기"),
-    WORKOUT_2("2단계 하체·코어 근력", "근력"),
+    WORKOUT_2("2단계 전신·코어 근력", "근력"),
     WORKOUT_3("3단계 척추·자세 스트레칭", "스트레칭"),
     SLEEP_PREP("취침 준비 루틴", "취침 준비"),
     SUPPLEMENT("영양제 보조 체크", "영양제");
