@@ -1,0 +1,6 @@
+{
+  "name": "Cresc",
+  "description": "성장 루틴 트래커: 24시간 원형 시간표, 드래그형 물결 수분 박스, 7일 식단, 운동 타이머, Jetpack Glance 홈 위젯 및 로컬 알림.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
