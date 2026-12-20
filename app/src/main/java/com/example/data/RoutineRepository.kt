@@ -29,6 +29,8 @@ class RoutineRepository(private val context: Context) {
         val LOGS_JSON = stringPreferencesKey("logs_json")
         val HEIGHTS_JSON = stringPreferencesKey("heights_json")
         val REMINDERS_JSON = stringPreferencesKey("reminders_json")
+        val GITHUB_REPO = stringPreferencesKey("github_repo")
+        val AUTO_CHECK_UPDATE = booleanPreferencesKey("auto_check_update")
         val LAST_SYNCED = longPreferencesKey("last_synced_ms")
     }
 
@@ -78,6 +80,17 @@ class RoutineRepository(private val context: Context) {
     suspend fun setSoundEnabled(enabled: Boolean) {
         context.crescDataStore.edit { prefs ->
             prefs[Keys.SOUND_ENABLED] = enabled
+        }
+    }
+
+    suspend fun setUpdateConfig(githubRepo: String, autoCheck: Boolean) {
+        val clean = githubRepo.trim()
+            .removePrefix("https://github.com/")
+            .removeSuffix("/")
+            .removeSuffix(".git")
+        context.crescDataStore.edit { prefs ->
+            prefs[Keys.GITHUB_REPO] = clean
+            prefs[Keys.AUTO_CHECK_UPDATE] = autoCheck
         }
     }
 
@@ -182,6 +195,8 @@ class RoutineRepository(private val context: Context) {
         root.put("waterGoalMl", state.waterGoalMl)
         root.put("waterSnapMl", state.waterSnapMl)
         root.put("soundEnabled", state.soundEnabled)
+        root.put("githubRepo", state.githubRepo)
+        root.put("autoCheckUpdate", state.autoCheckUpdate)
         root.put("logs", JSONArray(encodeLogs(state.logsByDate)))
         root.put("heights", JSONArray(encodeHeights(state.heightEntries)))
         root.put("reminders", JSONArray(encodeReminders(state.reminders)))
@@ -194,6 +209,8 @@ class RoutineRepository(private val context: Context) {
         val waterGoal = if (root.optInt("waterGoalMl", 2000) <= 1500) 1500 else 2000
         val waterSnap = if (root.optInt("waterSnapMl", 100) <= 50) 50 else 100
         val sound = root.optBoolean("soundEnabled", true)
+        val githubRepo = root.optString("githubRepo", "")
+        val autoCheck = root.optBoolean("autoCheckUpdate", true)
         val logsStr = root.optJSONArray("logs")?.toString() ?: "[]"
         val heightsStr = root.optJSONArray("heights")?.toString() ?: "[]"
         val remindersStr = root.optJSONArray("reminders")?.toString() ?: "[]"
@@ -203,6 +220,8 @@ class RoutineRepository(private val context: Context) {
             prefs[Keys.WATER_GOAL_ML] = waterGoal
             prefs[Keys.WATER_SNAP_ML] = waterSnap
             prefs[Keys.SOUND_ENABLED] = sound
+            prefs[Keys.GITHUB_REPO] = githubRepo
+            prefs[Keys.AUTO_CHECK_UPDATE] = autoCheck
             prefs[Keys.LOGS_JSON] = logsStr
             prefs[Keys.HEIGHTS_JSON] = heightsStr
             prefs[Keys.REMINDERS_JSON] = remindersStr
@@ -232,6 +251,8 @@ class RoutineRepository(private val context: Context) {
             val logs = parseLogs(prefs[Keys.LOGS_JSON])
             val heights = parseHeights(prefs[Keys.HEIGHTS_JSON])
             val reminders = parseReminders(prefs[Keys.REMINDERS_JSON])
+            val githubRepo = prefs[Keys.GITHUB_REPO] ?: ""
+            val autoCheck = prefs[Keys.AUTO_CHECK_UPDATE] ?: true
             val synced = prefs[Keys.LAST_SYNCED] ?: System.currentTimeMillis()
             return AppState(
                 mode = mode,
@@ -241,6 +262,8 @@ class RoutineRepository(private val context: Context) {
                 logsByDate = logs,
                 heightEntries = heights,
                 reminders = reminders,
+                githubRepo = githubRepo,
+                autoCheckUpdate = autoCheck,
                 lastSyncedAtMillis = synced
             )
         }

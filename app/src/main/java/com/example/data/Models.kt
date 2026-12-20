@@ -283,6 +283,8 @@ data class AppState(
     val reminders: Map<ReminderKind, ReminderSetting> = ReminderKind.entries.associateWith {
         ReminderSetting(it)
     },
+    val githubRepo: String = "",
+    val autoCheckUpdate: Boolean = true,
     val lastSyncedAtMillis: Long = System.currentTimeMillis()
 ) {
     fun todayLog(todayKey: String = DateUtils.todayKey()): DayLog =

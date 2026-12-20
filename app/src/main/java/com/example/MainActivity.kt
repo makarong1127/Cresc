@@ -36,6 +36,9 @@ import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.material.icons.rounded.Widgets
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
@@ -43,6 +46,7 @@ import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -74,6 +78,7 @@ import com.example.ui.screens.WorkoutScreen
 import com.example.ui.theme.AppColors
 import com.example.ui.theme.AppType
 import com.example.ui.theme.CrescTheme
+import com.example.update.AppUpdateChecker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -110,9 +115,21 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun CrescAppShell(viewModel: CrescViewModel) {
     val state by viewModel.appState.collectAsStateWithLifecycle()
+    val isCheckingUpdate by viewModel.isCheckingUpdate.collectAsStateWithLifecycle()
+    val updateResult by viewModel.updateResult.collectAsStateWithLifecycle()
+    val updateDialogRelease by viewModel.updateDialogRelease.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
+
+    val openReleaseDownload: (com.example.update.ReleaseInfo) -> Unit = { release ->
+        val opened = AppUpdateChecker.openDownloadInBrowser(context, release)
+        if (!opened) {
+            scope.launch {
+                snackbarHostState.showSnackbar("브라우저를 열 수 없습니다. GitHub Release 페이지를 직접 확인해 주세요.")
+            }
+        }
+    }
 
     var currentTab by rememberSaveable { mutableStateOf(CrescTab.HOME) }
     val todayKoreanDate = remember { DateUtils.koreanFullDate() }
@@ -319,6 +336,11 @@ private fun CrescAppShell(viewModel: CrescViewModel) {
 
                 CrescTab.WIDGETS -> WidgetsLogScreen(
                     state = state,
+                    isCheckingUpdate = isCheckingUpdate,
+                    updateResult = updateResult,
+                    onSaveUpdateConfig = { repo, autoCheck -> viewModel.setUpdateConfig(repo, autoCheck) },
+                    onCheckForUpdates = { viewModel.checkForUpdates(manual = true) },
+                    onOpenUpdateDownload = openReleaseDownload,
                     onUpdateReminder = { kind, enabled, h, m -> viewModel.updateReminder(kind, enabled, h, m) },
                     onAddHeightEntry = { viewModel.addHeightEntry(it) },
                     onDeleteHeightEntry = { viewModel.deleteHeightEntry(it) },
@@ -329,5 +351,65 @@ private fun CrescAppShell(viewModel: CrescViewModel) {
                 )
             }
         }
+    }
+
+    updateDialogRelease?.let { release ->
+        val notesPreview = if (release.notes.length > 300) {
+            release.notes.take(300) + "…"
+        } else {
+            release.notes
+        }
+        AlertDialog(
+            onDismissRequest = { viewModel.dismissUpdateDialog() },
+            containerColor = AppColors.SurfaceCard,
+            title = {
+                Text(
+                    text = "새 업데이트 (${release.tagName.ifBlank { "v${release.versionName}" }})",
+                    color = AppColors.TextPrimary,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (release.title.isNotBlank() && release.title != release.tagName) {
+                        Text(
+                            text = release.title,
+                            color = AppColors.Study,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    Text(
+                        text = if (notesPreview.isNotBlank()) notesPreview else "최신 APK 버전이 GitHub Releases에 게시되었습니다. 브라우저에서 내려받아 설치해 주세요.",
+                        color = AppColors.TextSecondary,
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.dismissUpdateDialog()
+                        openReleaseDownload(release)
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = AppColors.Study,
+                        contentColor = AppColors.BgRoot
+                    ),
+                    modifier = Modifier.testTag("dialog_download_update_btn")
+                ) {
+                    Text("업데이트 받기", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { viewModel.dismissUpdateDialog() },
+                    modifier = Modifier.testTag("dialog_dismiss_update_btn")
+                ) {
+                    Text("나중에", color = AppColors.TextMuted)
+                }
+            }
+        )
     }
 }

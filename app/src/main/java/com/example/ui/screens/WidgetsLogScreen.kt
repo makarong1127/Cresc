@@ -32,12 +32,15 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.OpenInBrowser
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
@@ -48,6 +51,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -68,9 +72,11 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import com.example.BuildConfig
 import com.example.data.AppMode
 import com.example.data.AppState
 import com.example.data.DateUtils
@@ -80,12 +86,19 @@ import com.example.data.ReminderSetting
 import com.example.ui.components.DarkCard
 import com.example.ui.theme.AppColors
 import com.example.ui.theme.AppType
+import com.example.update.ReleaseInfo
+import com.example.update.UpdateCheckResult
 import com.example.widget.WidgetUpdater
 import java.util.Locale
 
 @Composable
 fun WidgetsLogScreen(
     state: AppState,
+    isCheckingUpdate: Boolean,
+    updateResult: UpdateCheckResult?,
+    onSaveUpdateConfig: (String, Boolean) -> Unit,
+    onCheckForUpdates: () -> Unit,
+    onOpenUpdateDownload: (ReleaseInfo) -> Unit,
     onUpdateReminder: (ReminderKind, Boolean, Int, Int) -> Unit,
     onAddHeightEntry: (HeightEntry) -> Unit,
     onDeleteHeightEntry: (String) -> Unit,
@@ -122,6 +135,11 @@ fun WidgetsLogScreen(
     var editingReminder by remember { mutableStateOf<ReminderSetting?>(null) }
     var showHeightDialog by remember { mutableStateOf(false) }
     var showResetConfirm by remember { mutableStateOf(false) }
+    var repoInput by remember { mutableStateOf(state.githubRepo) }
+
+    LaunchedEffect(state.githubRepo) {
+        repoInput = state.githubRepo
+    }
 
     val staticWaterBitmap = remember(waterFraction) {
         WidgetUpdater.renderMiniWaterBitmap(waterFraction, sizePx = 276, cornerRadius = 52f).asImageBitmap()
@@ -536,7 +554,221 @@ fun WidgetsLogScreen(
             }
         }
 
-        // 5. SAF JSON Backup / Restore & Factory Reset
+        // 5. GitHub Releases App Update Card
+        item {
+            DarkCard {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.SystemUpdate,
+                            contentDescription = null,
+                            tint = AppColors.Study,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(text = "앱 업데이트 (GitHub Releases)", style = AppType.Title2)
+                    }
+                    Text(
+                        text = "v${BuildConfig.VERSION_NAME}",
+                        color = AppColors.TextMuted,
+                        fontSize = 11.sp,
+                        fontFamily = FontFamily.Monospace
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "현재 버전: v${BuildConfig.VERSION_NAME} · 새 Release가 게시되면 브라우저에서 APK를 안전하게 내려받을 수 있습니다.",
+                    color = AppColors.TextMuted,
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedTextField(
+                        value = repoInput,
+                        onValueChange = { repoInput = it },
+                        label = { Text("GitHub 저장소", fontSize = 12.sp) },
+                        placeholder = { Text("예: username/Cresc", color = AppColors.TextDim, fontSize = 12.sp) },
+                        singleLine = true,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = AppColors.Study,
+                            unfocusedBorderColor = AppColors.Border,
+                            focusedTextColor = AppColors.TextPrimary,
+                            unfocusedTextColor = AppColors.TextPrimary,
+                            focusedLabelColor = AppColors.Study,
+                            unfocusedLabelColor = AppColors.TextMuted
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("update_repo_input")
+                    )
+                    Button(
+                        onClick = { onSaveUpdateConfig(repoInput.trim(), state.autoCheckUpdate) },
+                        modifier = Modifier
+                            .height(52.dp)
+                            .testTag("save_update_repo_btn"),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = AppColors.Study.copy(alpha = 0.22f),
+                            contentColor = AppColors.Study
+                        ),
+                        contentPadding = PaddingValues(horizontal = 16.dp)
+                    ) {
+                        Text("저장", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "앱 시작 시 자동 확인",
+                            color = AppColors.TextPrimary,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Text(
+                            text = "저장된 저장소의 최신 릴리스를 실행 시 확인합니다.",
+                            color = AppColors.TextMuted,
+                            fontSize = 11.sp
+                        )
+                    }
+                    Switch(
+                        checked = state.autoCheckUpdate,
+                        onCheckedChange = { enabled ->
+                            onSaveUpdateConfig(repoInput.trim(), enabled)
+                        },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = AppColors.BgRoot,
+                            checkedTrackColor = AppColors.Study,
+                            uncheckedTrackColor = AppColors.BgElevated
+                        ),
+                        modifier = Modifier.testTag("auto_check_update_switch")
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                OutlinedButton(
+                    onClick = onCheckForUpdates,
+                    enabled = !isCheckingUpdate,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("check_update_btn"),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    if (isCheckingUpdate) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                            color = AppColors.Study
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("확인 중...", color = AppColors.TextSecondary, fontSize = 12.sp)
+                    } else {
+                        Icon(
+                            Icons.Rounded.Refresh,
+                            contentDescription = null,
+                            tint = AppColors.Study,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("업데이트 확인", color = AppColors.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+
+                if (updateResult != null) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    when (updateResult) {
+                        is UpdateCheckResult.UpToDate -> {
+                            Text(
+                                text = "최신 버전입니다 (v${updateResult.currentVersion})",
+                                color = AppColors.Workout,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.testTag("update_status_uptodate")
+                            )
+                        }
+
+                        is UpdateCheckResult.UpdateAvailable -> {
+                            val release = updateResult.release
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(AppColors.Study.copy(alpha = 0.14f))
+                                    .border(1.dp, AppColors.Study.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                                    .padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = "새 버전 v${release.versionName}",
+                                    color = AppColors.TextPrimary,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                if (release.notes.isNotBlank()) {
+                                    Text(
+                                        text = release.notes,
+                                        color = AppColors.TextSecondary,
+                                        fontSize = 12.sp,
+                                        maxLines = 3,
+                                        overflow = TextOverflow.Ellipsis,
+                                        lineHeight = 17.sp
+                                    )
+                                }
+                                Button(
+                                    onClick = { onOpenUpdateDownload(release) },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(48.dp)
+                                        .testTag("download_update_btn"),
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = AppColors.Study,
+                                        contentColor = AppColors.BgRoot
+                                    )
+                                ) {
+                                    Icon(Icons.Rounded.OpenInBrowser, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("APK 다운로드", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+
+                        is UpdateCheckResult.Error -> {
+                            Text(
+                                text = updateResult.message,
+                                color = AppColors.Danger,
+                                fontSize = 12.sp,
+                                lineHeight = 17.sp,
+                                modifier = Modifier.testTag("update_status_error")
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 6. SAF JSON Backup / Restore & Factory Reset
         item {
             DarkCard {
                 Text(text = "백업 · 복원 · 초기화", style = AppType.Title2)
