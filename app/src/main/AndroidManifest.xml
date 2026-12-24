@@ -54,6 +54,24 @@
                 android:resource="@xml/quick_check_widget_info" />
         </receiver>
 
+        <!-- Cresc Now Schedule Home Screen Widget (Jetpack Glance) -->
+        <receiver
+            android:name=".widget.NowScheduleWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_now_schedule_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/now_schedule_widget_info" />
+        </receiver>
+
+        <!-- Auto-refresh receiver for NowScheduleWidget at block boundaries -->
+        <receiver
+            android:name=".widget.ScheduleWidgetAlarmReceiver"
+            android:exported="false" />
+
         <!-- Exact Local Reminder Receiver -->
         <receiver
             android:name=".reminder.ReminderReceiver"

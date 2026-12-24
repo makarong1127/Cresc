@@ -1,5 +1,6 @@
 package com.example
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -79,6 +80,8 @@ import com.example.ui.theme.AppColors
 import com.example.ui.theme.AppType
 import com.example.ui.theme.CrescTheme
 import com.example.update.AppUpdateChecker
+import com.example.widget.EXTRA_START_TAB
+import com.example.widget.START_TAB_SCHEDULE
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -97,23 +100,46 @@ enum class CrescTab(
 
 class MainActivity : ComponentActivity() {
     private val viewModel: CrescViewModel by viewModels()
+    private val requestedTab = mutableStateOf<CrescTab?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        handleStartIntent(intent)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         )
         setContent {
             CrescTheme {
-                CrescAppShell(viewModel = viewModel)
+                CrescAppShell(
+                    viewModel = viewModel,
+                    requestedTab = requestedTab.value,
+                    onRequestedTabConsumed = { requestedTab.value = null }
+                )
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleStartIntent(intent)
+    }
+
+    private fun handleStartIntent(intent: Intent?) {
+        val target = intent?.getStringExtra(EXTRA_START_TAB) ?: return
+        if (target == START_TAB_SCHEDULE) {
+            requestedTab.value = CrescTab.SCHEDULE
         }
     }
 }
 
 @Composable
-private fun CrescAppShell(viewModel: CrescViewModel) {
+private fun CrescAppShell(
+    viewModel: CrescViewModel,
+    requestedTab: CrescTab? = null,
+    onRequestedTabConsumed: () -> Unit = {}
+) {
     val state by viewModel.appState.collectAsStateWithLifecycle()
     val isCheckingUpdate by viewModel.isCheckingUpdate.collectAsStateWithLifecycle()
     val updateResult by viewModel.updateResult.collectAsStateWithLifecycle()
@@ -133,6 +159,13 @@ private fun CrescAppShell(viewModel: CrescViewModel) {
 
     var currentTab by rememberSaveable { mutableStateOf(CrescTab.HOME) }
     val todayKoreanDate = remember { DateUtils.koreanFullDate() }
+
+    LaunchedEffect(requestedTab) {
+        if (requestedTab != null) {
+            currentTab = requestedTab
+            onRequestedTabConsumed()
+        }
+    }
 
     BackHandler(enabled = currentTab != CrescTab.HOME) {
         currentTab = CrescTab.HOME

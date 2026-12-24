@@ -4,6 +4,8 @@
     <string name="widget_summary_desc">오늘 성장 달성률, 현재 모드, 수면 목표와 정적 물 수위를 표시합니다.</string>
     <string name="widget_quick_check_name">Cresc 빠른 체크</string>
     <string name="widget_quick_check_desc">홈 화면에서 핵심 루틴을 바로 체크하고 앱과 동기화합니다.</string>
+    <string name="widget_now_schedule_name">Cresc 지금 할 일</string>
+    <string name="widget_now_schedule_desc">현재 시간에 해야 할 생활계획표 일정, 남은 시간, 다음 일정을 바로 보여줍니다.</string>
     <string name="notification_channel_name">Cresc 루틴 알림</string>
     <string name="notification_channel_desc">운동, 취침 준비, 수분, 영양제 정시 리마인더 알림입니다.</string>
 </resources>

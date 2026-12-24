@@ -81,14 +81,18 @@ import com.example.data.AppMode
 import com.example.data.AppState
 import com.example.data.DateUtils
 import com.example.data.HeightEntry
+import com.example.data.Plans
 import com.example.data.ReminderKind
 import com.example.data.ReminderSetting
+import com.example.data.ScheduleCategory
 import com.example.ui.components.DarkCard
 import com.example.ui.theme.AppColors
 import com.example.ui.theme.AppType
 import com.example.update.ReleaseInfo
 import com.example.update.UpdateCheckResult
 import com.example.widget.WidgetUpdater
+import kotlinx.coroutines.delay
+import java.util.Calendar
 import java.util.Locale
 
 @Composable
@@ -143,6 +147,13 @@ fun WidgetsLogScreen(
 
     val staticWaterBitmap = remember(waterFraction) {
         WidgetUpdater.renderMiniWaterBitmap(waterFraction, sizePx = 276, cornerRadius = 52f).asImageBitmap()
+    }
+    var previewNowCal by remember { mutableStateOf(Calendar.getInstance()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            previewNowCal = Calendar.getInstance()
+            delay(15_000L)
+        }
     }
     val monthCells = remember { DateUtils.currentMonthDays() }
 
@@ -249,6 +260,87 @@ fun WidgetsLogScreen(
                     }
                 }
 
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // NowScheduleWidget Preview (live)
+                run {
+                    val nowMin = DateUtils.currentMinuteOfDay(previewNowCal)
+                    val nowSec = DateUtils.currentSecondOfMinute(previewNowCal)
+                    val curBlock = Plans.currentBlock(state.mode, nowMin)
+                    val nxtBlock = Plans.nextBlock(state.mode, curBlock)
+                    val remMin = Plans.remainingMinutesInBlock(nowMin, curBlock)
+                    val prog = Plans.blockProgress(nowMin, nowSec, curBlock)
+                    val catCol = when (curBlock.category) {
+                        ScheduleCategory.SLEEP -> AppColors.Sleep
+                        ScheduleCategory.MEAL -> AppColors.Meal
+                        ScheduleCategory.STUDY -> AppColors.Study
+                        ScheduleCategory.WORKOUT -> AppColors.Workout
+                        ScheduleCategory.REST -> AppColors.Rest
+                    }
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(AppColors.BgRoot)
+                            .border(1.dp, AppColors.Border, RoundedCornerShape(24.dp))
+                            .padding(14.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "지금 할 일 · ${curBlock.category.label}",
+                                color = catCol,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = DateUtils.formatMinutes(nowMin),
+                                color = AppColors.TextMuted,
+                                fontSize = 11.sp,
+                                fontFamily = FontFamily.Monospace
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(5.dp))
+                        Text(
+                            text = curBlock.title,
+                            color = AppColors.TextPrimary,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "${curBlock.timeRangeText} · ${DateUtils.formatRemainingMinutes(remMin)}",
+                            color = catCol,
+                            fontSize = 11.sp,
+                            fontFamily = FontFamily.Monospace
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(3.dp))
+                                .background(AppColors.SurfaceHover)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(prog.coerceIn(0.03f, 1f))
+                                    .height(6.dp)
+                                    .clip(RoundedCornerShape(3.dp))
+                                    .background(catCol)
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "다음 · ${nxtBlock.title} (${DateUtils.formatMinutes(nxtBlock.startMinute)})",
+                            color = AppColors.TextMuted,
+                            fontSize = 11.sp
+                        )
+                    }
+                }
+
                 Spacer(modifier = Modifier.height(12.dp))
 
                 Row(
@@ -293,6 +385,26 @@ fun WidgetsLogScreen(
                         Spacer(modifier = Modifier.width(4.dp))
                         Text("체크 위젯 추가", color = AppColors.TextPrimary, fontSize = 12.sp)
                     }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = {
+                        if (pinSupported) {
+                            val ok = WidgetUpdater.requestPinNowSchedule(context)
+                            if (!ok) onShowMessage("런처가 자동 위젯 고정을 지원하지 않습니다. 홈 화면 길게 눌러 추가해 주세요.")
+                        } else {
+                            onShowMessage("홈 화면을 길게 눌러 'Cresc 지금 할 일' 위젯을 추가해 주세요.")
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("pin_now_schedule_widget_btn"),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Icon(Icons.Rounded.PushPin, contentDescription = null, tint = AppColors.Study, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("지금 할 일 위젯 추가", color = AppColors.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }

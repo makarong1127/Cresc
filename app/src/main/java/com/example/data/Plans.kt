@@ -184,6 +184,67 @@ object Plans {
         )
     }
 
+    fun isMinuteInside(minute: Int, block: ScheduleBlock): Boolean {
+        return if (block.endMinute > 1440) {
+            minute >= block.startMinute || minute < (block.endMinute % 1440)
+        } else {
+            minute in block.startMinute until block.endMinute
+        }
+    }
+
+    fun currentBlock(mode: AppMode, minuteOfDay: Int): ScheduleBlock {
+        val list = scheduleFor(mode)
+        return list.firstOrNull { isMinuteInside(minuteOfDay, it) } ?: list.first()
+    }
+
+    fun nextBlock(mode: AppMode, current: ScheduleBlock): ScheduleBlock {
+        val list = scheduleFor(mode)
+        val idx = list.indexOfFirst { it.id == current.id }
+        return if (idx >= 0) list[(idx + 1) % list.size] else list.first()
+    }
+
+    fun elapsedMinutesInBlock(minuteOfDay: Int, block: ScheduleBlock): Int {
+        return if (block.endMinute > 1440) {
+            if (minuteOfDay >= block.startMinute) minuteOfDay - block.startMinute
+            else (1440 - block.startMinute) + minuteOfDay
+        } else {
+            (minuteOfDay - block.startMinute).coerceIn(0, block.durationMinutes)
+        }
+    }
+
+    fun remainingMinutesInBlock(minuteOfDay: Int, block: ScheduleBlock): Int {
+        val elapsed = elapsedMinutesInBlock(minuteOfDay, block)
+        return (block.durationMinutes - elapsed).coerceAtLeast(0)
+    }
+
+    fun blockProgress(minuteOfDay: Int, secondOfMinute: Int, block: ScheduleBlock): Float {
+        val totalSec = (block.durationMinutes * 60).coerceAtLeast(1)
+        val elapsedSec = elapsedMinutesInBlock(minuteOfDay, block) * 60 + secondOfMinute
+        return (elapsedSec.toFloat() / totalSec.toFloat()).coerceIn(0f, 1f)
+    }
+
+    /**
+     * Returns epoch millis of the next schedule block boundary (end of current block).
+     */
+    fun nextBoundaryTriggerMillis(
+        mode: AppMode,
+        now: java.util.Calendar = java.util.Calendar.getInstance()
+    ): Long {
+        val minuteOfDay = DateUtils.currentMinuteOfDay(now)
+        val current = currentBlock(mode, minuteOfDay)
+        val endMinWrapped = current.endMinute % 1440
+        val target = (now.clone() as java.util.Calendar).apply {
+            set(java.util.Calendar.HOUR_OF_DAY, endMinWrapped / 60)
+            set(java.util.Calendar.MINUTE, endMinWrapped % 60)
+            set(java.util.Calendar.SECOND, 1) // 1s past boundary so currentBlock already flipped
+            set(java.util.Calendar.MILLISECOND, 0)
+            if (timeInMillis <= now.timeInMillis + 1000L) {
+                add(java.util.Calendar.DAY_OF_YEAR, 1)
+            }
+        }
+        return target.timeInMillis
+    }
+
     val afterSchoolFixedBreakfast = MealItem(
         slot = MealSlot.BREAKFAST,
         emoji = "🍳",

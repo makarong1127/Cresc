@@ -13,6 +13,7 @@ import android.graphics.Shader
 import android.graphics.Typeface
 import android.os.Build
 import androidx.glance.appwidget.updateAll
+import com.example.data.RoutineRepository
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -22,6 +23,11 @@ object WidgetUpdater {
         val appCtx = context.applicationContext
         runCatching { SummaryWidget().updateAll(appCtx) }
         runCatching { QuickCheckWidget().updateAll(appCtx) }
+        runCatching { NowScheduleWidget().updateAll(appCtx) }
+        runCatching {
+            val mode = RoutineRepository(appCtx).getSnapshot().mode
+            ScheduleWidgetScheduler.scheduleNext(appCtx, mode)
+        }
     }
 
     fun isPinSupported(context: Context): Boolean {
@@ -39,6 +45,10 @@ object WidgetUpdater {
 
     fun requestPinQuickCheck(context: Context): Boolean {
         return requestPin(context, QuickCheckWidgetReceiver::class.java)
+    }
+
+    fun requestPinNowSchedule(context: Context): Boolean {
+        return requestPin(context, NowScheduleWidgetReceiver::class.java)
     }
 
     private fun requestPin(context: Context, receiverClass: Class<*>): Boolean {
@@ -145,6 +155,40 @@ object WidgetUpdater {
             strokeWidth = 3f
         }
         canvas.drawPath(clipPath, borderPaint)
+
+        return bitmap
+    }
+
+    /**
+     * Renders a crisp rounded horizontal progress bar Bitmap for NowScheduleWidget.
+     */
+    fun renderScheduleProgressBitmap(
+        progress: Float,
+        accentColorInt: Int,
+        widthPx: Int = 520,
+        heightPx: Int = 20
+    ): Bitmap {
+        val safeProgress = progress.coerceIn(0f, 1f)
+        val bitmap = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val w = widthPx.toFloat()
+        val h = heightPx.toFloat()
+        val r = h / 2f
+
+        val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFF1E242E.toInt()
+            style = Paint.Style.FILL
+        }
+        canvas.drawRoundRect(RectF(0f, 0f, w, h), r, r, trackPaint)
+
+        if (safeProgress > 0.01f) {
+            val fillWidth = (w * safeProgress).coerceAtLeast(h)
+            val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = accentColorInt
+                style = Paint.Style.FILL
+            }
+            canvas.drawRoundRect(RectF(0f, 0f, fillWidth, h), r, r, fillPaint)
+        }
 
         return bitmap
     }

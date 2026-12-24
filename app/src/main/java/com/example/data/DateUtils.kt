@@ -44,11 +44,33 @@ object DateUtils {
     fun currentMinuteOfDay(now: Calendar = Calendar.getInstance()): Int =
         now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
 
+    fun currentSecondOfMinute(now: Calendar = Calendar.getInstance()): Int =
+        now.get(Calendar.SECOND)
+
     fun formatMinutes(totalMinutes: Int): String {
         val wrapped = ((totalMinutes % 1440) + 1440) % 1440
         val h = wrapped / 60
         val m = wrapped % 60
         return String.format(Locale.US, "%02d:%02d", h, m)
+    }
+
+    fun formatTimeWithSeconds(now: Calendar = Calendar.getInstance()): String {
+        val h = now.get(Calendar.HOUR_OF_DAY)
+        val m = now.get(Calendar.MINUTE)
+        val s = now.get(Calendar.SECOND)
+        return String.format(Locale.US, "%02d:%02d:%02d", h, m, s)
+    }
+
+    fun formatRemainingMinutes(remainingMinutes: Int): String {
+        val safe = remainingMinutes.coerceAtLeast(0)
+        val h = safe / 60
+        val m = safe % 60
+        return when {
+            h > 0 && m > 0 -> "${h}시간 ${m}분 남음"
+            h > 0 -> "${h}시간 남음"
+            m > 0 -> "${m}분 남음"
+            else -> "곧 종료"
+        }
     }
 
     fun countdownTo(targetHour: Int, targetMinute: Int, now: Calendar = Calendar.getInstance()): String {

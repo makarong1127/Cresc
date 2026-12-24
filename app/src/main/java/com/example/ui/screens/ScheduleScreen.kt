@@ -26,6 +26,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,6 +46,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.data.AppMode
 import com.example.data.DateUtils
 import com.example.data.Plans
@@ -52,6 +57,8 @@ import com.example.data.ScheduleCategory
 import com.example.ui.components.DarkCard
 import com.example.ui.theme.AppColors
 import com.example.ui.theme.AppType
+import kotlinx.coroutines.delay
+import java.util.Calendar
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -63,13 +70,8 @@ private fun categoryColor(cat: ScheduleCategory): Color = when (cat) {
     ScheduleCategory.REST -> AppColors.Rest
 }
 
-private fun isMinuteInside(minute: Int, block: ScheduleBlock): Boolean {
-    return if (block.endMinute > 1440) {
-        minute >= block.startMinute || minute < (block.endMinute % 1440)
-    } else {
-        minute in block.startMinute until block.endMinute
-    }
-}
+private fun isMinuteInside(minute: Int, block: ScheduleBlock): Boolean =
+    Plans.isMinuteInside(minute, block)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -78,12 +80,46 @@ fun ScheduleScreen(
     modifier: Modifier = Modifier
 ) {
     val blocks = remember(mode) { Plans.scheduleFor(mode) }
-    val currentMinute = remember { DateUtils.currentMinuteOfDay() }
-    val currentBlock = remember(blocks, currentMinute) {
-        blocks.firstOrNull { isMinuteInside(currentMinute, it) }
+    var nowCal by remember { mutableStateOf(Calendar.getInstance()) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    // Tick every second while this screen is visible so clock, needle, progress, and active block update live
+    LaunchedEffect(Unit) {
+        while (true) {
+            nowCal = Calendar.getInstance()
+            delay(1000L)
+        }
     }
-    var selectedBlockId by remember(mode) { mutableStateOf(currentBlock?.id ?: blocks.first().id) }
-    val selectedBlock = blocks.firstOrNull { it.id == selectedBlockId } ?: blocks.first()
+
+    // Refresh immediately whenever returning to foreground or unlocking phone
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                nowCal = Calendar.getInstance()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val currentMinute = DateUtils.currentMinuteOfDay(nowCal)
+    val currentSecond = DateUtils.currentSecondOfMinute(nowCal)
+    val currentBlock = Plans.currentBlock(mode, currentMinute)
+    val nextBlock = Plans.nextBlock(mode, currentBlock)
+    val currentRemainingMin = Plans.remainingMinutesInBlock(currentMinute, currentBlock)
+    val currentProgress = Plans.blockProgress(currentMinute, currentSecond, currentBlock)
+
+    var followCurrent by remember(mode) { mutableStateOf(true) }
+    var selectedBlockId by remember(mode) { mutableStateOf(currentBlock.id) }
+
+    // Automatically jump selection when time crosses into the next schedule block
+    LaunchedEffect(currentBlock.id, followCurrent) {
+        if (followCurrent) {
+            selectedBlockId = currentBlock.id
+        }
+    }
+
+    val selectedBlock = blocks.firstOrNull { it.id == selectedBlockId } ?: currentBlock
 
     val minutesByCategory = remember(blocks) {
         ScheduleCategory.entries.associateWith { cat ->
@@ -96,6 +132,115 @@ fun ScheduleScreen(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        // 0. Live "지금 할 일" Card (updates every second)
+        item {
+            val nowAccent = categoryColor(currentBlock.category)
+            DarkCard(
+                borderColor = nowAccent.copy(alpha = 0.50f),
+                backgroundColor = nowAccent.copy(alpha = 0.08f),
+                padding = 16.dp
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(AppColors.Workout)
+                        )
+                        Text(
+                            text = "지금 할 일 · ${currentBlock.category.label}",
+                            color = nowAccent,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Text(
+                        text = DateUtils.formatTimeWithSeconds(nowCal),
+                        color = AppColors.TextPrimary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = currentBlock.title,
+                    style = AppType.Title1,
+                    fontSize = 19.sp
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = "${currentBlock.timeRangeText} · ${DateUtils.formatRemainingMinutes(currentRemainingMin)}",
+                    color = nowAccent,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    fontFamily = FontFamily.Monospace
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // Progress bar through current block
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(8.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(AppColors.BgRoot)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(currentProgress.coerceIn(0.02f, 1f))
+                            .height(8.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(nowAccent)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "다음 · ${nextBlock.title} (${DateUtils.formatMinutes(nextBlock.startMinute)})",
+                        color = AppColors.TextMuted,
+                        fontSize = 12.sp,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (!followCurrent) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(nowAccent.copy(alpha = 0.22f))
+                                .border(1.dp, nowAccent.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
+                                .clickable {
+                                    followCurrent = true
+                                    selectedBlockId = currentBlock.id
+                                }
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                                .testTag("schedule_snap_now_btn")
+                        ) {
+                            Text(
+                                text = "지금으로",
+                                color = nowAccent,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         // 1. 24-Hour Donut Chart Card
         item {
             DarkCard {
@@ -107,8 +252,8 @@ fun ScheduleScreen(
                     Text(text = "24시간 원형 생활계획표", style = AppType.Title2)
                     Text(
                         text = DateUtils.formatMinutes(currentMinute),
-                        color = AppColors.TextPrimary,
-                        fontSize = 13.sp,
+                        color = AppColors.TextMuted,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         fontFamily = FontFamily.Monospace
                     )
@@ -204,8 +349,9 @@ fun ScheduleScreen(
                             drawContext.canvas.nativeCanvas.drawText("$hour", lx, baselineY, paint)
                         }
 
-                        // Live current time 3.dp white hand
-                        val handAngleRad = Math.toRadians((-90f + (currentMinute / 1440f) * 360f).toDouble())
+                        // Live current time 3.dp white hand (tracks exact seconds smoothly)
+                        val exactMinute = currentMinute + currentSecond / 60f
+                        val handAngleRad = Math.toRadians((-90f + (exactMinute / 1440f) * 360f).toDouble())
                         val innerEnd = Offset(
                             center.x + (cos(handAngleRad) * (radius - 26.dp.toPx())).toFloat(),
                             center.y + (sin(handAngleRad) * (radius - 26.dp.toPx())).toFloat()
@@ -329,7 +475,10 @@ fun ScheduleScreen(
             DarkCard(
                 modifier = Modifier
                     .testTag("schedule_block_${block.id}")
-                    .clickable { selectedBlockId = block.id },
+                    .clickable {
+                        selectedBlockId = block.id
+                        followCurrent = (block.id == currentBlock.id)
+                    },
                 padding = 14.dp,
                 borderColor = when {
                     isSelected -> accent.copy(alpha = 0.65f)
@@ -376,7 +525,7 @@ fun ScheduleScreen(
                                         .padding(horizontal = 6.dp, vertical = 2.dp)
                                 ) {
                                     Text(
-                                        text = "지금",
+                                        text = "지금 · ${DateUtils.formatRemainingMinutes(currentRemainingMin)}",
                                         color = AppColors.Workout,
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold
