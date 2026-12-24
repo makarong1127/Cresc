@@ -23,7 +23,7 @@ object WidgetUpdater {
         val appCtx = context.applicationContext
         runCatching { SummaryWidget().updateAll(appCtx) }
         runCatching { QuickCheckWidget().updateAll(appCtx) }
-        runCatching { NowScheduleWidget().updateAll(appCtx) }
+        runCatching { NowScheduleWidget.forceUpdateAll(appCtx) }
         runCatching {
             val mode = RoutineRepository(appCtx).getSnapshot().mode
             ScheduleWidgetScheduler.scheduleNext(appCtx, mode)

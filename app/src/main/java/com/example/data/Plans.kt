@@ -224,9 +224,9 @@ object Plans {
     }
 
     /**
-     * Returns epoch millis of the next schedule block boundary (end of current block).
+     * Exact milliseconds remaining until the end of the current schedule block (at :00.000).
      */
-    fun nextBoundaryTriggerMillis(
+    fun remainingMillisInBlock(
         mode: AppMode,
         now: java.util.Calendar = java.util.Calendar.getInstance()
     ): Long {
@@ -236,13 +236,23 @@ object Plans {
         val target = (now.clone() as java.util.Calendar).apply {
             set(java.util.Calendar.HOUR_OF_DAY, endMinWrapped / 60)
             set(java.util.Calendar.MINUTE, endMinWrapped % 60)
-            set(java.util.Calendar.SECOND, 1) // 1s past boundary so currentBlock already flipped
+            set(java.util.Calendar.SECOND, 0)
             set(java.util.Calendar.MILLISECOND, 0)
-            if (timeInMillis <= now.timeInMillis + 1000L) {
+            if (timeInMillis <= now.timeInMillis) {
                 add(java.util.Calendar.DAY_OF_YEAR, 1)
             }
         }
-        return target.timeInMillis
+        return (target.timeInMillis - now.timeInMillis).coerceAtLeast(0L)
+    }
+
+    /**
+     * Returns epoch millis of the next schedule block boundary (1 second past end of current block).
+     */
+    fun nextBoundaryTriggerMillis(
+        mode: AppMode,
+        now: java.util.Calendar = java.util.Calendar.getInstance()
+    ): Long {
+        return now.timeInMillis + remainingMillisInBlock(mode, now) + 1000L
     }
 
     val afterSchoolFixedBreakfast = MealItem(

@@ -152,7 +152,7 @@ fun WidgetsLogScreen(
     LaunchedEffect(Unit) {
         while (true) {
             previewNowCal = Calendar.getInstance()
-            delay(15_000L)
+            delay(1_000L)
         }
     }
     val monthCells = remember { DateUtils.currentMonthDays() }
@@ -296,12 +296,24 @@ fun WidgetsLogScreen(
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
                             )
-                            Text(
-                                text = DateUtils.formatMinutes(nowMin),
-                                color = AppColors.TextMuted,
-                                fontSize = 11.sp,
-                                fontFamily = FontFamily.Monospace
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(6.dp)
+                                        .clip(RoundedCornerShape(3.dp))
+                                        .background(AppColors.Workout)
+                                )
+                                Text(
+                                    text = DateUtils.formatTimeWithSeconds(previewNowCal),
+                                    color = AppColors.TextSecondary,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFamily = FontFamily.Monospace
+                                )
+                            }
                         }
                         Spacer(modifier = Modifier.height(5.dp))
                         Text(

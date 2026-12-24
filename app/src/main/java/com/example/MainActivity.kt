@@ -68,6 +68,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import com.example.data.DateUtils
 import com.example.ui.CrescViewModel
 import com.example.ui.components.ModeToggleBar
@@ -82,6 +83,7 @@ import com.example.ui.theme.CrescTheme
 import com.example.update.AppUpdateChecker
 import com.example.widget.EXTRA_START_TAB
 import com.example.widget.START_TAB_SCHEDULE
+import com.example.widget.WidgetUpdater
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -117,6 +119,13 @@ class MainActivity : ComponentActivity() {
                     onRequestedTabConsumed = { requestedTab.value = null }
                 )
             }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        lifecycleScope.launch(Dispatchers.IO) {
+            WidgetUpdater.updateAllWidgets(applicationContext)
         }
     }
 
